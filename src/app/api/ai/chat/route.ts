@@ -10,6 +10,7 @@ import {
   buildGroundedChatResponse,
   type HealthChatContext,
 } from "@/lib/ai/health-chatbot";
+import { generateWithConfiguredProviders } from "@/lib/ai/llm-providers";
 import {
   enforceRateLimit,
   requireAuthenticatedUser,
@@ -192,92 +193,60 @@ export async function POST(req: NextRequest) {
     const { message, lang, history } = parsed.data;
     const grounded = buildGroundedChatResponse(message, chatContext, lang);
 
-    // Optional Gemini LLM enrichment when GEMINI_API_KEY is configured
-    const geminiKey = process.env.GEMINI_API_KEY;
-    if (geminiKey && !geminiKey.includes("Placeholder")) {
-      try {
-        const compactContext = {
-          activeMedications: medications
-            .filter((m) => m.status === "ACTIVE")
-            .slice(0, 15)
-            .map((m) => ({
-              name: m.name,
-              strength: m.strength,
-              form: m.form,
-              instructions: m.instructions,
-            })),
-          recentDoseSummary: {
-            totalLogged: doseLogs.length,
-            taken: doseLogs.filter((l) => l.status === "TAKEN").length,
-            skipped: doseLogs.filter((l) => l.status === "SKIPPED").length,
-            missed: doseLogs.filter((l) => l.status === "MISSED").length,
-          },
-          verifiedLabResults: labResults.slice(0, 15).map((r) => ({
-            testName: r.testName,
-            value: `${r.numericValue} ${r.unit}`,
-            referenceRange:
-              typeof r.referenceLow === "number" &&
-              typeof r.referenceHigh === "number"
-                ? `${r.referenceLow}-${r.referenceHigh} ${r.unit}`
-                : "N/A",
-            isOutOfRange: r.isOutOfRange,
-            collectionDate: r.collectionDate,
-          })),
-          groundedSummary: grounded.reply,
-        };
+    // Optional external LLM enrichment (Gemini, Groq, OpenRouter with multi-key fallback)
+    const compactContext = {
+      activeMedications: medications
+        .filter((m) => m.status === "ACTIVE")
+        .slice(0, 15)
+        .map((m) => ({
+          name: m.name,
+          strength: m.strength,
+          form: m.form,
+          instructions: m.instructions,
+        })),
+      recentDoseSummary: {
+        totalLogged: doseLogs.length,
+        taken: doseLogs.filter((l) => l.status === "TAKEN").length,
+        skipped: doseLogs.filter((l) => l.status === "SKIPPED").length,
+        missed: doseLogs.filter((l) => l.status === "MISSED").length,
+      },
+      verifiedLabResults: labResults.slice(0, 15).map((r) => ({
+        testName: r.testName,
+        value: `${r.numericValue} ${r.unit}`,
+        referenceRange:
+          typeof r.referenceLow === "number" &&
+          typeof r.referenceHigh === "number"
+            ? `${r.referenceLow}-${r.referenceHigh} ${r.unit}`
+            : "N/A",
+        isOutOfRange: r.isOutOfRange,
+        collectionDate: r.collectionDate,
+      })),
+      groundedSummary: grounded.reply,
+    };
 
-        const systemInstruction = [
-          "You are a helpful, cautious clinical medication & lab assistant for the Smart Medication Adherence Platform.",
-          "Rules:",
-          "1. Answer ONLY using the verified patient data provided in the context below. Never invent dosages, lab values, or schedules.",
-          "2. Never diagnose conditions or tell the patient to stop/change prescribed medications without consulting their doctor.",
-          `3. Respond clearly and concisely in ${lang === "ar" ? "Arabic (natural, respectful)" : "English"}.`,
-          "4. End with a brief reminder to consult a licensed clinician for medical decisions.",
-          `Verified Patient Context JSON: ${JSON.stringify(compactContext)}`,
-        ].join("\n");
+    const systemInstruction = [
+      "You are a helpful, cautious clinical medication & lab assistant for the Smart Medication Adherence Platform.",
+      "Rules:",
+      "1. Answer ONLY using the verified patient data provided in the context below. Never invent dosages, lab values, or schedules.",
+      "2. Never diagnose conditions or tell the patient to stop/change prescribed medications without consulting their doctor.",
+      `3. Respond clearly and concisely in ${lang === "ar" ? "Arabic (natural, respectful)" : "English"}.`,
+      "4. End with a brief reminder to consult a licensed clinician for medical decisions.",
+      `Verified Patient Context JSON: ${JSON.stringify(compactContext)}`,
+    ].join("\n");
 
-        const contents = [
-          ...history.slice(-6).map((h) => ({
-            role: h.role === "assistant" ? "model" : "user",
-            parts: [{ text: h.content }],
-          })),
-          { role: "user", parts: [{ text: message }] },
-        ];
+    const llmResult = await generateWithConfiguredProviders({
+      systemInstruction,
+      history,
+      message,
+    });
 
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 8000);
-        const llmRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-            geminiKey
-          )}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemInstruction }] },
-              contents,
-              generationConfig: { temperature: 0.25, maxOutputTokens: 500 },
-            }),
-            signal: controller.signal,
-          }
-        );
-        clearTimeout(timer);
-
-        if (llmRes.ok) {
-          const llmJson = await llmRes.json();
-          const candidateText =
-            llmJson?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (typeof candidateText === "string" && candidateText.trim().length > 10) {
-            return NextResponse.json({
-              ...grounded,
-              reply: candidateText.trim(),
-              engine: "EXTERNAL_LLM",
-            });
-          }
-        }
-      } catch {
-        // Fallback seamlessly to deterministic grounded synthesis
-      }
+    if (llmResult) {
+      return NextResponse.json({
+        ...grounded,
+        reply: llmResult.text,
+        engine: "EXTERNAL_LLM",
+        provider: llmResult.provider,
+      });
     }
 
     return NextResponse.json(grounded);
