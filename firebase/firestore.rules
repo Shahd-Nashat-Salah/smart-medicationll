@@ -1,0 +1,158 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function relationshipDocPath(patientUserId) {
+      return /databases/$(database)/documents/caregiverRelationships/$(('rel_' + patientUserId + '_' + request.auth.uid));
+    }
+
+    function hasActiveRelationship(patientUserId) {
+      return isAuthenticated() &&
+        exists(relationshipDocPath(patientUserId)) &&
+        get(relationshipDocPath(patientUserId)).data.status == 'ACTIVE';
+    }
+
+    function isCaregiverWithScope(patientUserId, requiredScope) {
+      return hasActiveRelationship(patientUserId) &&
+        requiredScope in get(relationshipDocPath(patientUserId)).data.permissions;
+    }
+
+    // User Profile (Restricted to Owner and Active Authorized Caregivers)
+    match /users/{userId} {
+      allow read: if isOwner(userId) || hasActiveRelationship(userId);
+      allow create: if isOwner(userId) &&
+        (!('role' in request.resource.data) || request.resource.data.role in ['PATIENT', 'CAREGIVER']) &&
+        (!('accountStatus' in request.resource.data) || request.resource.data.accountStatus == 'ACTIVE');
+      allow update: if isOwner(userId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['uid', 'createdAt', 'role', 'accountStatus', 'email']);
+      allow delete: if isOwner(userId);
+
+      // Medications Subcollection
+      match /medications/{medicationId} {
+        allow read: if isOwner(userId) || isCaregiverWithScope(userId, 'VIEW_SCHEDULE');
+        allow write: if isOwner(userId);
+      }
+
+      // Schedules Subcollection
+      match /schedules/{scheduleId} {
+        allow read: if isOwner(userId) || isCaregiverWithScope(userId, 'VIEW_SCHEDULE');
+        allow write: if isOwner(userId);
+      }
+
+      // Persistent Scheduled Dose Events Subcollection
+      match /doseEvents/{eventId} {
+        allow read: if isOwner(userId) || isCaregiverWithScope(userId, 'VIEW_SCHEDULE') || isCaregiverWithScope(userId, 'VIEW_DOSE_LOGS');
+        allow write: if isOwner(userId);
+      }
+
+      // Dose Adherence Logs Subcollection
+      match /doseLogs/{doseLogId} {
+        allow read: if isOwner(userId) || isCaregiverWithScope(userId, 'VIEW_DOSE_LOGS');
+        allow create, update: if isOwner(userId);
+        allow delete: if isOwner(userId);
+      }
+
+      // Lab Reports Subcollection (Raw files & extraction state)
+      match /labReports/{reportId} {
+        allow read: if isOwner(userId) || isCaregiverWithScope(userId, 'VIEW_LAB_RESULTS');
+        allow write: if isOwner(userId);
+      }
+
+      // Verified Lab Results Subcollection (Clinical Biomarkers)
+      match /labResults/{resultId} {
+        allow read: if isOwner(userId) || isCaregiverWithScope(userId, 'VIEW_LAB_RESULTS');
+        allow write: if isOwner(userId);
+      }
+
+      // Notification Preferences
+      match /notificationPreferences/{prefId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // In-App & Escalation Notifications
+      match /notifications/{notificationId} {
+        allow read, update, delete: if isOwner(userId);
+        allow create: if isOwner(userId) || (
+          isAuthenticated() &&
+          request.resource.data.patientUserId == request.auth.uid &&
+          exists(/databases/$(database)/documents/caregiverRelationships/$(('rel_' + request.auth.uid + '_' + userId))) &&
+          get(/databases/$(database)/documents/caregiverRelationships/$(('rel_' + request.auth.uid + '_' + userId))).data.status == 'ACTIVE'
+        );
+      }
+
+      // Immutable Audit Logs Subcollection
+      match /auditLogs/{logId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId);
+        allow update, delete: if false;
+      }
+    }
+
+    // Caregiver Invitations (Restricted to Patient Creator or Invited Caregiver Email)
+    match /caregiverInvitations/{invitationId} {
+      allow list: if isAuthenticated() && resource.data.patientUserId == request.auth.uid;
+      allow get: if isAuthenticated() && (
+        resource.data.patientUserId == request.auth.uid ||
+        resource.data.caregiverEmail == request.auth.token.email
+      );
+      allow create: if isAuthenticated() && request.resource.data.patientUserId == request.auth.uid;
+      allow update: if isAuthenticated() && (
+        resource.data.patientUserId == request.auth.uid ||
+        (resource.data.caregiverEmail == request.auth.token.email &&
+         resource.data.status == 'PENDING' &&
+         request.resource.data.status in ['ACCEPTED', 'DECLINED'] &&
+         request.resource.data.acceptedByUid == request.auth.uid &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedAt', 'acceptedByUid']))
+      );
+      allow delete: if isAuthenticated() && resource.data.patientUserId == request.auth.uid;
+    }
+
+    // Caregiver Active Relationships (Strictly prevents Caregiver Privilege Escalation)
+    match /caregiverRelationships/{relationshipId} {
+      allow read: if isAuthenticated() && (
+        resource.data.patientUserId == request.auth.uid ||
+        resource.data.caregiverUserId == request.auth.uid
+      );
+      allow create: if isAuthenticated() &&
+        relationshipId == ('rel_' + request.resource.data.patientUserId + '_' + request.resource.data.caregiverUserId) &&
+        (
+          request.resource.data.patientUserId == request.auth.uid ||
+          (request.resource.data.caregiverUserId == request.auth.uid &&
+           request.resource.data.status == 'ACTIVE' &&
+           request.resource.data.invitationId is string &&
+           exists(/databases/$(database)/documents/caregiverInvitations/$(request.resource.data.invitationId)) &&
+           get(/databases/$(database)/documents/caregiverInvitations/$(request.resource.data.invitationId)).data.patientUserId == request.resource.data.patientUserId &&
+           get(/databases/$(database)/documents/caregiverInvitations/$(request.resource.data.invitationId)).data.caregiverEmail == request.auth.token.email &&
+           get(/databases/$(database)/documents/caregiverInvitations/$(request.resource.data.invitationId)).data.status == 'PENDING' &&
+           request.resource.data.permissions == get(/databases/$(database)/documents/caregiverInvitations/$(request.resource.data.invitationId)).data.permissions)
+        );
+      // Only the patient can alter permissions or revoke/reactivate status
+      allow update: if isAuthenticated() && resource.data.patientUserId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.patientUserId == request.auth.uid;
+    }
+
+    // Reference Catalogs (Read-only for authenticated users; managed by Admin SDK)
+    match /medicationCatalog/{catalogId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /medicinePrices/{priceId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /interactionReferences/{interactionId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+  }
+}

@@ -1,0 +1,409 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Clinical Precision Design System Tokens — Daylight (Light) */
+    --surface-canvas: #f8fafc;
+    --surface-card: #ffffff;
+    --surface-elevated: #f1f5f9;
+    --surface-subtle: #f8fafc;
+    --border-hairline: #e2e8f0;
+    --border-control: #8c98a9;
+
+    --system-bg: var(--surface-canvas);
+    --system-card: var(--surface-card);
+    --system-card-muted: var(--surface-elevated);
+    --system-card-elevated: #ffffff;
+    --system-border: var(--border-hairline);
+    --system-border-strong: var(--border-control);
+
+    --label-primary: #0f172a;
+    --label-secondary: #475569;
+    --label-tertiary: #526071;
+    --label-quaternary: #526071;
+
+    --brand-deep: #0f172a;
+    --accent-primary: #111827;
+    --accent-primary-hover: #1f2937;
+    --accent-on-primary: #ffffff;
+    --accent-tint: #f1f5f9;
+
+    --accent: var(--accent-primary);
+    --accent-hover: var(--accent-primary-hover);
+    --accent-subtle: var(--accent-tint);
+    --accent-border: #cbd5e1;
+    --accent-foreground: var(--accent-on-primary);
+
+    --clinical-success: #047857;
+    --clinical-success-subtle: #ecfdf5;
+    --clinical-success-border: #a7f3d0;
+    --clinical-success-text: #047857;
+
+    --clinical-warning: #b45309;
+    --clinical-warning-subtle: #fffbeb;
+    --clinical-warning-border: #fde68a;
+    --clinical-warning-text: #b45309;
+
+    --clinical-danger: #b91c1c;
+    --clinical-danger-subtle: #fef2f2;
+    --clinical-danger-border: #fecaca;
+    --clinical-danger-text: #b91c1c;
+
+    --clinical-info: #0369a1;
+    --clinical-info-subtle: #f0f9ff;
+    --clinical-info-border: #bae6fd;
+    --clinical-info-text: #0369a1;
+
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 18px;
+  }
+
+  .dark {
+    /* Clinical Precision Design System Tokens — Midnight (Dark) */
+    --surface-canvas: #090d16;
+    --surface-card: #111827;
+    --surface-elevated: #1e293b;
+    --surface-subtle: #172033;
+    --border-hairline: #1f2937;
+    --border-control: #64748b;
+
+    --system-bg: var(--surface-canvas);
+    --system-card: var(--surface-card);
+    --system-card-muted: var(--surface-subtle);
+    --system-card-elevated: var(--surface-elevated);
+    --system-border: var(--border-hairline);
+    --system-border-strong: #334155;
+
+    --label-primary: #f8fafc;
+    --label-secondary: #cbd5e1;
+    --label-tertiary: #94a3b8;
+    --label-quaternary: #94a3b8;
+
+    --brand-deep: #111827;
+    --accent-primary: #f8fafc;
+    --accent-primary-hover: #e2e8f0;
+    --accent-on-primary: #090d16;
+    --accent-tint: #1e293b;
+
+    --accent: var(--accent-primary);
+    --accent-hover: var(--accent-primary-hover);
+    --accent-subtle: rgba(248, 250, 252, 0.1);
+    --accent-border: rgba(148, 163, 184, 0.3);
+    --accent-foreground: var(--accent-on-primary);
+
+    --clinical-success: #34d399;
+    --clinical-success-subtle: #052e16;
+    --clinical-success-border: rgba(52, 211, 153, 0.32);
+    --clinical-success-text: #34d399;
+
+    --clinical-warning: #fbbf24;
+    --clinical-warning-subtle: #451a03;
+    --clinical-warning-border: rgba(251, 191, 36, 0.32);
+    --clinical-warning-text: #fbbf24;
+
+    --clinical-danger: #f87171;
+    --clinical-danger-subtle: #450a0a;
+    --clinical-danger-border: rgba(248, 113, 113, 0.35);
+    --clinical-danger-text: #f87171;
+
+    --clinical-info: #38bdf8;
+    --clinical-info-subtle: #172554;
+    --clinical-info-border: rgba(56, 189, 248, 0.32);
+    --clinical-info-text: #38bdf8;
+  }
+
+  .theme-warm {
+    /* Clinical Precision Design System Tokens — Warm Comfort (Bedtime) */
+    --surface-canvas: #f7f3ea;
+    --surface-card: #fffdf8;
+    --surface-elevated: #efe8d8;
+    --surface-subtle: #f3ede0;
+    --border-hairline: #e4dac7;
+    --border-control: #655e58;
+
+    --system-bg: var(--surface-canvas);
+    --system-card: var(--surface-card);
+    --system-card-muted: var(--surface-elevated);
+    --system-card-elevated: #fffdf8;
+    --system-border: var(--border-hairline);
+    --system-border-strong: var(--border-control);
+
+    --label-primary: #292524;
+    --label-secondary: #57534e;
+    --label-tertiary: #655e58;
+    --label-quaternary: #655e58;
+
+    --brand-deep: #1c1917;
+    --accent-primary: #1c1917;
+    --accent-primary-hover: #292524;
+    --accent-on-primary: #fffdf8;
+    --accent-tint: #efe8d8;
+
+    --accent: var(--accent-primary);
+    --accent-hover: var(--accent-primary-hover);
+    --accent-subtle: var(--accent-tint);
+    --accent-border: #d4c79f;
+    --accent-foreground: var(--accent-on-primary);
+
+    --clinical-success: #047857;
+    --clinical-success-subtle: #ecfdf5;
+    --clinical-success-border: #a7f3d0;
+    --clinical-success-text: #047857;
+
+    --clinical-warning: #b45309;
+    --clinical-warning-subtle: #fef3c7;
+    --clinical-warning-border: #fde68a;
+    --clinical-warning-text: #b45309;
+
+    --clinical-danger: #b91c1c;
+    --clinical-danger-subtle: #fef2f2;
+    --clinical-danger-border: #fecaca;
+    --clinical-danger-text: #b91c1c;
+
+    --clinical-info: #0369a1;
+    --clinical-info-subtle: #f0f9ff;
+    --clinical-info-border: #bae6fd;
+    --clinical-info-text: #0369a1;
+  }
+
+  body {
+    background-color: var(--surface-canvas);
+    color: var(--label-primary);
+    @apply antialiased transition-colors duration-150;
+    font-feature-settings: "liga" 1, "calt" 1;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+    max-width: 100vw;
+  }
+
+  html {
+    overflow-x: clip;
+    max-width: 100vw;
+  }
+
+  /* High contrast accessible focus ring */
+  *:focus-visible {
+    @apply outline-none ring-2 ring-slate-900/80 dark:ring-slate-200 ring-offset-2;
+    --tw-ring-offset-color: var(--surface-card);
+  }
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Tactile press response */
+.tactile-press {
+  transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.12s ease;
+}
+.tactile-press:active {
+  transform: scale(0.98);
+  opacity: 0.94;
+}
+
+/* Smooth momentum touch scrolling for tables and containers */
+.touch-scroll {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+/* Tabular figures for numbers, times, percentages, and clinical metrics */
+.tabular-numbers {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Warm Comfort (Bedtime) Theme Surface, Border & Ink Mappings */
+:where(html.theme-warm) .bg-slate-50 {
+  background-color: var(--system-bg);
+}
+:where(html.theme-warm) .bg-slate-50\/80,
+:where(html.theme-warm) .bg-slate-50\/70,
+:where(html.theme-warm) .bg-slate-50\/60,
+:where(html.theme-warm) .bg-slate-50\/40 {
+  background-color: rgba(247, 243, 234, 0.85);
+}
+:where(html.theme-warm) .bg-white {
+  background-color: var(--system-card);
+}
+:where(html.theme-warm) .bg-white\/95 {
+  background-color: rgba(255, 253, 248, 0.95);
+}
+:where(html.theme-warm) .bg-white\/80 {
+  background-color: rgba(255, 253, 248, 0.85);
+}
+:where(html.theme-warm) .bg-slate-100 {
+  background-color: var(--system-card-muted);
+}
+:where(html.theme-warm) .bg-slate-100\/80,
+:where(html.theme-warm) .bg-slate-100\/60 {
+  background-color: rgba(239, 233, 220, 0.85);
+}
+
+:where(html.theme-warm) .hover\:bg-slate-50:hover {
+  background-color: var(--system-bg);
+}
+:where(html.theme-warm) .hover\:bg-slate-50\/80:hover {
+  background-color: rgba(247, 243, 234, 0.85);
+}
+:where(html.theme-warm) .hover\:bg-slate-100:hover {
+  background-color: var(--system-card-muted);
+}
+:where(html.theme-warm) .hover\:bg-slate-100\/80:hover {
+  background-color: rgba(239, 233, 220, 0.85);
+}
+:where(html.theme-warm) .hover\:bg-slate-200:hover {
+  background-color: #e6decb;
+}
+
+:where(html.theme-warm) .border-slate-200,
+:where(html.theme-warm) .border-slate-200\/80,
+:where(html.theme-warm) .border-slate-200\/70,
+:where(html.theme-warm) .border-slate-200\/60 {
+  border-color: var(--system-border);
+}
+:where(html.theme-warm) .border-slate-100 {
+  border-color: #ede6d4;
+}
+:where(html.theme-warm) .border-slate-300 {
+  border-color: var(--system-border-strong);
+}
+:where(html.theme-warm) .hover\:border-slate-300:hover {
+  border-color: var(--system-border-strong);
+}
+:where(html.theme-warm) .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #ede6d4;
+}
+:where(html.theme-warm) .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--system-border);
+}
+
+:where(html.theme-warm) .text-slate-900:where(:not(.bg-slate-900 *)) {
+  color: var(--label-primary);
+}
+:where(html.theme-warm) .text-slate-800:where(:not(.bg-slate-900 *)) {
+  color: #382f25;
+}
+:where(html.theme-warm) .text-slate-700:where(:not(.bg-slate-900 *)) {
+  color: #4a3f34;
+}
+:where(html.theme-warm) .text-slate-600:where(:not(.bg-slate-900 *)) {
+  color: var(--label-secondary);
+}
+:where(html.theme-warm) .text-slate-500:where(:not(.bg-slate-900):not(.bg-slate-900 *)),
+:where(html.theme-warm) .text-slate-400:where(:not(.bg-slate-900):not(.bg-slate-900 *)) {
+  color: var(--label-tertiary);
+}
+:where(html.theme-warm) .stroke-slate-100 {
+  stroke: var(--system-card-muted);
+}
+:where(html.theme-warm) *:focus-visible {
+  --tw-ring-offset-color: var(--surface-card);
+}
+
+/* Native CSS Keyframe Overlay & Feedback Animations (replaces absent tailwindcss-animate) */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes drawerEnterLtr {
+  from {
+    opacity: 0.7;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes drawerEnterRtl {
+  from {
+    opacity: 0.7;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes bannerEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.anim-fade-in {
+  animation: fadeIn 160ms ease-out both;
+}
+
+.anim-modal-enter {
+  animation: modalEnter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.anim-drawer-enter {
+  animation: drawerEnterLtr 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html[dir="rtl"] .anim-drawer-enter {
+  animation: drawerEnterRtl 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-banner-enter {
+  animation: bannerEnter 200ms ease-out both;
+}
+
+.anim-toast-enter {
+  animation: toastEnter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
