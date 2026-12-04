@@ -16,6 +16,11 @@ export interface LlmChatResult {
   provider: "gemini" | "groq" | "openrouter";
 }
 
+export interface LlmAttemptSummary {
+  result: LlmChatResult | null;
+  errors: string[];
+}
+
 function parseKeys(single?: string, multi?: string): string[] {
   const combined = [single || "", multi || ""].join(",");
   return Array.from(
@@ -30,7 +35,8 @@ function parseKeys(single?: string, multi?: string): string[] {
 
 async function callGemini(
   apiKey: string,
-  req: LlmChatRequest
+  req: LlmChatRequest,
+  errors: string[]
 ): Promise<string | null> {
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const contents = [
@@ -72,14 +78,18 @@ async function callGemini(
         body: payload,
         signal: controller.signal,
       });
-      if (!res.ok) continue;
+      if (!res.ok) {
+        errors.push(`gemini:${res.status}`);
+        continue;
+      }
       const json = await res.json();
       const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (typeof text === "string" && text.trim().length > 10) {
+      if (typeof text === "string" && text.trim().length > 0) {
         return text.trim();
       }
+      errors.push("gemini:empty");
     } catch {
-      // Try next endpoint
+      errors.push("gemini:network");
     } finally {
       clearTimeout(timer);
     }
@@ -88,10 +98,12 @@ async function callGemini(
 }
 
 async function callOpenAICompatible(
+  providerName: "groq" | "openrouter",
   endpoint: string,
   apiKey: string,
   model: string,
   req: LlmChatRequest,
+  errors: string[],
   extraHeaders?: Record<string, string>
 ): Promise<string | null> {
   const messages = [
@@ -121,13 +133,19 @@ async function callOpenAICompatible(
       }),
       signal: controller.signal,
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      errors.push(`${providerName}:${res.status}`);
+      return null;
+    }
     const json = await res.json();
     const text = json?.choices?.[0]?.message?.content;
-    return typeof text === "string" && text.trim().length > 10
-      ? text.trim()
-      : null;
+    if (typeof text === "string" && text.trim().length > 0) {
+      return text.trim();
+    }
+    errors.push(`${providerName}:empty`);
+    return null;
   } catch {
+    errors.push(`${providerName}:network`);
     return null;
   } finally {
     clearTimeout(timer);
@@ -136,7 +154,8 @@ async function callOpenAICompatible(
 
 export async function generateWithConfiguredProviders(
   req: LlmChatRequest
-): Promise<LlmChatResult | null> {
+): Promise<LlmAttemptSummary> {
+  const errors: string[] = [];
   const geminiKeys = parseKeys(
     process.env.GEMINI_API_KEY,
     process.env.GEMINI_API_KEYS
@@ -160,40 +179,60 @@ export async function generateWithConfiguredProviders(
   for (const provider of providerOrder) {
     if (provider === "gemini") {
       for (const key of geminiKeys) {
-        const text = await callGemini(key, req);
-        if (text) return { text, provider: "gemini" };
+        const text = await callGemini(key, req, errors);
+        if (text) return { result: { text, provider: "gemini" }, errors };
       }
     } else if (provider === "groq") {
-      const model = process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+      const models = [
+        process.env.GROQ_MODEL || "llama-3.3-70b-versatile",
+        "llama-3.1-8b-instant",
+      ];
       for (const key of groqKeys) {
-        const text = await callOpenAICompatible(
-          "https://api.groq.com/openai/v1/chat/completions",
-          key,
-          model,
-          req
-        );
-        if (text) return { text, provider: "groq" };
+        for (const model of models) {
+          const text = await callOpenAICompatible(
+            "groq",
+            "https://api.groq.com/openai/v1/chat/completions",
+            key,
+            model,
+            req,
+            errors
+          );
+          if (text) return { result: { text, provider: "groq" }, errors };
+        }
       }
     } else if (provider === "openrouter") {
-      const model =
-        process.env.OPENROUTER_MODEL ||
-        "meta-llama/llama-3.3-70b-instruct:free";
+      const models = [
+        process.env.OPENROUTER_MODEL || "openrouter/free",
+        "meta-llama/llama-3.3-70b-instruct:free",
+      ];
       for (const key of openRouterKeys) {
-        const text = await callOpenAICompatible(
-          "https://openrouter.ai/api/v1/chat/completions",
-          key,
-          model,
-          req,
-          {
-            "HTTP-Referer":
-              process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
-            "X-Title": "Smart Medication Adherence Platform",
-          }
-        );
-        if (text) return { text, provider: "openrouter" };
+        for (const model of models) {
+          const text = await callOpenAICompatible(
+            "openrouter",
+            "https://openrouter.ai/api/v1/chat/completions",
+            key,
+            model,
+            req,
+            errors,
+            {
+              "HTTP-Referer":
+                process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+              "X-Title": "Smart Medication Adherence Platform",
+            }
+          );
+          if (text) return { result: { text, provider: "openrouter" }, errors };
+        }
       }
     }
   }
 
-  return null;
+  if (
+    geminiKeys.length === 0 &&
+    groqKeys.length === 0 &&
+    openRouterKeys.length === 0
+  ) {
+    errors.push("no_keys_configured");
+  }
+
+  return { result: null, errors };
 }
