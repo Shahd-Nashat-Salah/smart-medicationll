@@ -234,22 +234,25 @@ export async function POST(req: NextRequest) {
       `Verified Patient Context JSON: ${JSON.stringify(compactContext)}`,
     ].join("\n");
 
-    const llmResult = await generateWithConfiguredProviders({
+    const llmAttempt = await generateWithConfiguredProviders({
       systemInstruction,
       history,
       message,
     });
 
-    if (llmResult) {
+    if (llmAttempt.result) {
       return NextResponse.json({
         ...grounded,
-        reply: llmResult.text,
+        reply: llmAttempt.result.text,
         engine: "EXTERNAL_LLM",
-        provider: llmResult.provider,
+        provider: llmAttempt.result.provider,
       });
     }
 
-    return NextResponse.json(grounded);
+    return NextResponse.json({
+      ...grounded,
+      fallbackReasons: llmAttempt.errors,
+    });
   } catch (err) {
     console.error("[api/ai/chat] Error:", err);
     return NextResponse.json(
